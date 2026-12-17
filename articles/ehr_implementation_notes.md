@@ -148,7 +148,7 @@ criteria, they must have a suspected infection. A patient is considered
 to have a suspected infection if they have:
 
 1.  a test for infection *ordered*, and
-2.  at least two doses of systemic antimicrobial medication(s).
+2.  at least one dose of systemic antimicrobial medication(s).
 
 Note that the test, e.g., a blood culture, need only be ordered.
 Positive/negative test status is not needed.
