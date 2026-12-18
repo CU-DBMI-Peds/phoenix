@@ -106,6 +106,10 @@ and factor clocks are rejected: sorting `"1", "10", "2"` as text would put
 observations in the wrong time order. Validate any conversion from imported
 text before preparation. Clock types are checked during individual input
 preparation, again before assembly and sorting, and before scoring.
+Encounter times must also be finite: `NA`, `NaN`, `Inf`, and `-Inf` cause an
+error reporting the column and number of affected values. Supply valid times
+or explicitly remove those observations. Static age records do not require a
+clock. Infinite scoring-window endpoints, such as `T1 = Inf`, remain supported.
 
 ```{r, echo = TRUE, results = "markup"}
 str(phx)
@@ -144,6 +148,13 @@ need to specify:
   the encounter. Common examples are site, patient, and encounter identifiers.
   The same `id.vars`, in the same order, must be used for all inputs that will
   be combined with `prepare_phoenix_data`.
+  Every component must be present: missing values, empty strings, and
+  whitespace-only strings or factor labels cause an error before duplicate
+  handling. The error gives the number of affected rows and the column names.
+  Repair the identifiers or explicitly filter those rows before preparation;
+  the package does not drop them automatically. Numeric zero is a valid ID.
+  Identifiers are checked again during assembly (including age inputs) and
+  before scoring, in case prepared objects have been modified.
 
 * `eclock`: a character vector of length one naming the encounter-clock column
   in `x`. The encounter clock is expected to be numeric, usually minutes from

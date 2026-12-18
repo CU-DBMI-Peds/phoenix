@@ -20,9 +20,14 @@
 #' }
 #'
 #' @param x an object returned from \code{\link{prepare_phoenix_data}}. Its
-#'   encounter-clock column must still contain numeric values (integer or double).
+#'   encounter-clock column must still contain finite numeric values (integer or double).
 #'   The clock is checked before filtering the scoring window; character and
 #'   factor clocks are rejected, not converted.
+#'   Missing values (\code{NA}, \code{NaN}) and infinite values
+#'   (\code{Inf}, \code{-Inf}) also cause an error.
+#'   All encounter identifier components must be nonmissing and nonblank.
+#'   Invalid identifiers cause an error before filtering or aggregation; repair
+#'   them or explicitly remove the affected rows before scoring.
 #' @param T0 The start of observation window for assessing if the patient has
 #'   sepsis or septic shock. A nonmissing numeric scalar, strictly less than
 #'   \code{T1}. The window includes \code{T0} and excludes \code{T1}.
@@ -78,6 +83,7 @@ score_prepared_phoenix_data <- function(x, T0 = 0, T1 = 1440, sigma = 2, kappa =
   # present in the scoring window.
 
   stopifnot(inherits(x, "prepared_phoenix_data"))
+  verify_id_vars(x, attr(x, "id.vars"))
   verify_eclock(x, attr(x, "eclock"))
   stopifnot(
     length(sigma) == 1L,

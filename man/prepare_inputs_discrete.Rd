@@ -183,7 +183,11 @@ data.table or tibble, containing one Phoenix input in long format.}
 that identify the encounter. Common examples are site, patient, and
 encounter identifiers. The same \code{id.vars}, in the same order, must be
 used for all inputs that will be combined with
-\code{\link{prepare_phoenix_data}}.}
+\code{\link{prepare_phoenix_data}}.
+Every identifier component must be nonmissing. Empty or whitespace-only
+character values and factor labels are also rejected. Validation reports
+the affected row count and columns; repair the identifiers or explicitly
+remove those rows before preparation. Numeric zero is a valid identifier.}
 
 \item{eclock}{a character vector of length one naming the encounter-clock
 column in \code{x}. The encounter clock is expected to be numeric, usually
@@ -192,7 +196,8 @@ Age is static for the encounter and ignores \code{eclock}.
 The \code{eclock} argument is a column-name string, but the named column
 must contain numeric values (integer or double). Character and factor
 clocks are rejected, not converted; fractional and negative minutes are
-allowed.}
+allowed. Values must be finite: \code{NA}, \code{NaN}, \code{Inf}, and
+\code{-Inf} cause an error identifying the column and affected value count.}
 
 \item{value.var}{a character vector of length one naming the column in
 \code{x} that contains the observed value for the Phoenix input being

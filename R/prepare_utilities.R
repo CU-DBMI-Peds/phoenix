@@ -17,7 +17,7 @@
 #' Verify Identifier Columns
 #'
 #' Internal helper used by the Phoenix preparation functions to confirm that the
-#' requested encounter identifier columns exist in an input data frame.
+#' requested encounter identifier columns exist and contain complete identifiers.
 #'
 #' Phoenix inputs are prepared separately and later combined by
 #' \code{\link{prepare_phoenix_data}}. The identifier columns are how those
@@ -25,28 +25,53 @@
 #' identifier column is missing, the prepared inputs cannot be safely combined,
 #' so this helper stops early with an informative error.
 #'
-#' @param names a character vector of available column names, usually
-#'   \code{names(x)} for the input data frame being prepared.
+#' @param x the input data frame being prepared or scored.
 #'
 #' @param id.vars a character vector of one or more column names that should
 #'   identify the encounter. Each value in \code{id.vars} must appear in
-#'   \code{names}.
+#'   \code{names(x)}.
 #'
-#' @return Invisibly returns \code{TRUE} when all identifier columns are present.
+#' @return Invisibly returns \code{TRUE} when all identifier columns are present
+#'   and contain no missing or blank values.
 #'   Otherwise, stops with an error.
 #'
 #' @noRd
 #' @keywords internal
-verify_id_vars <- function(names, id.vars) {
+verify_id_vars <- function(x, id.vars) {
   # `id.vars` identifies an encounter.  It can be one column or several columns
   # such as site + patient + encounter.  Every requested ID column must exist in
   # the input data.
-  stopifnot(is.character(id.vars))
+  stopifnot(is.data.frame(x), is.character(id.vars))
   stopifnot(length(id.vars) > 0L)
-  not_in_names <- id.vars[!(id.vars %in% names)]
+  not_in_names <- id.vars[!(id.vars %in% names(x))]
 
   if (length(not_in_names)) {
     stop(sprintf("There are id.vars not in the names of the input data.frame. Value(s) not found: %s", paste(not_in_names, collapse = ", ")))
+  }
+
+  # Count affected rows once, even when several components of a composite ID
+  # are missing. Factors must be checked by their labels, not integer codes.
+  invalid_rows <- rep(FALSE, nrow(x))
+  invalid_columns <- character()
+  for (id in id.vars) {
+    values <- x[[id]]
+    invalid <- is.na(values)
+    if (is.character(values) || is.factor(values)) {
+      invalid <- invalid | (!is.na(values) &
+        trimws(as.character(values), whitespace = "[\\h\\v]") == "")
+    }
+    if (any(invalid)) {
+      invalid_rows <- invalid_rows | invalid
+      invalid_columns <- c(invalid_columns, id)
+    }
+  }
+  if (any(invalid_rows)) {
+    n <- sum(invalid_rows)
+    stop(sprintf(
+      paste0("Missing encounter identifiers in %d row%s. Affected columns: %s. ",
+             "Complete these identifiers or explicitly remove the affected rows before preparation or scoring."),
+      n, if (n == 1L) "" else "s", paste(invalid_columns, collapse = ", ")
+    ), call. = FALSE)
   }
   invisible(TRUE)
 }
@@ -56,7 +81,7 @@ verify_id_vars <- function(names, id.vars) {
 #' Verify Encounter Clock
 #'
 #' Internal helper used by the Phoenix preparation functions to confirm that the
-#' encounter-clock column exists and is numeric.
+#' encounter-clock column exists and contains only finite numeric values.
 #'
 #' The encounter clock is the time scale used for sorting observations,
 #' resolving duplicates, carrying values forward, and applying look-back
@@ -71,7 +96,7 @@ verify_id_vars <- function(names, id.vars) {
 #'   column in \code{x}.
 #'
 #' @return Invisibly returns \code{TRUE} when \code{eclock} exists and is
-#'   numeric. Otherwise, stops with an error.
+#'   numeric with no missing or infinite values. Otherwise, stops with an error.
 #'
 #' @noRd
 #' @keywords internal
@@ -86,6 +111,15 @@ verify_eclock <- function(x, eclock) {
   }
   if (!is.numeric(x[[eclock]])) {
     stop(sprintf("%s[[%s]] is expected to be a numeric vector, preferably integer valued.", deparse(substitute(x)), eclock))
+  }
+  invalid <- !is.finite(x[[eclock]])
+  if (any(invalid)) {
+    n <- sum(invalid)
+    stop(sprintf(
+      paste0("Encounter-clock column '%s' contains %d missing or infinite value%s. ",
+             "Supply finite numeric times or explicitly remove the affected observations before preparation or scoring."),
+      eclock, n, if (n == 1L) "" else "s"
+    ), call. = FALSE)
   }
   invisible(TRUE)
 }
@@ -121,6 +155,10 @@ verify_eclock <- function(x, eclock) {
 #'   encounter identifiers. The same \code{id.vars}, in the same order, must be
 #'   used for all inputs that will be combined with
 #'   \code{\link{prepare_phoenix_data}}.
+#'   Every identifier component must be nonmissing. Empty or whitespace-only
+#'   character values and factor labels are also rejected. Validation reports
+#'   the affected row count and columns; repair the identifiers or explicitly
+#'   remove those rows before preparation. Numeric zero is a valid identifier.
 #'
 #' @param value.var a character vector of length one naming the column in
 #'   \code{x} that contains the observed value for the Phoenix input being
@@ -155,7 +193,8 @@ verify_eclock <- function(x, eclock) {
 #'   The \code{eclock} argument is a column-name string, but the named column
 #'   must contain numeric values (integer or double). Character and factor
 #'   clocks are rejected, not converted; fractional and negative minutes are
-#'   allowed.
+#'   allowed. Values must be finite: \code{NA}, \code{NaN}, \code{Inf}, and
+#'   \code{-Inf} cause an error identifying the column and affected value count.
 #'
 #' @param tie.breaker a function used when more than one row has the same
 #'   encounter identifier and encounter-clock value. The default is chosen
@@ -278,7 +317,7 @@ prepare_variable <-
     warning(msg, call. = FALSE)
   }
 
-  verify_id_vars(names(x), id.vars)
+  verify_id_vars(x, id.vars)
 
   if (variable.name != "AGE") {
     verify_eclock(x, eclock)

@@ -191,11 +191,18 @@ Take the outputs from the \code{prepare_*()} and create the longitudinal data
 set needed for assessing Phoenix Sepsis.
 }
 \details{
-Encounter-clock columns must contain numeric values (integer or
+Encounter-clock columns must contain finite numeric values (integer or
   double), measured in minutes from encounter start. Each supplied time-varying
   input is checked again before stacking and sorting, even if it has already
   been prepared. Character and factor clocks are rejected, not converted.
+  Missing values (\code{NA}, \code{NaN}) and infinite values
+  (\code{Inf}, \code{-Inf}) also cause an error.
   Age is static and does not require an encounter clock.
+  All identifier components must be nonmissing and must not contain empty
+  or whitespace-only character values or factor labels. Identifiers are
+  checked again in every supplied input, including age, before assembly.
+  Invalid rows cause an error with the affected row count and column names;
+  repair the identifiers or explicitly remove the rows before preparation.
 }
 \examples{
 # Assemble a longitudinal data set from prepared inputs. Inputs not supplied

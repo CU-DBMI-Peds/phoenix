@@ -3,11 +3,18 @@
 #' Take the outputs from the \code{prepare_*()} and create the longitudinal data
 #' set needed for assessing Phoenix Sepsis.
 #'
-#' @details Encounter-clock columns must contain numeric values (integer or
+#' @details Encounter-clock columns must contain finite numeric values (integer or
 #'   double), measured in minutes from encounter start. Each supplied time-varying
 #'   input is checked again before stacking and sorting, even if it has already
 #'   been prepared. Character and factor clocks are rejected, not converted.
+#'   Missing values (\code{NA}, \code{NaN}) and infinite values
+#'   (\code{Inf}, \code{-Inf}) also cause an error.
 #'   Age is static and does not require an encounter clock.
+#'   All identifier components must be nonmissing and must not contain empty
+#'   or whitespace-only character values or factor labels. Identifiers are
+#'   checked again in every supplied input, including age, before assembly.
+#'   Invalid rows cause an error with the affected row count and column names;
+#'   repair the identifiers or explicitly remove the rows before preparation.
 #'
 #' @param fio2 an object returned from \code{\link{prepare_fio2}}
 #' @param spo2 an object returned from \code{\link{prepare_spo2}}
@@ -278,6 +285,10 @@ prepare_phoenix_data <-
   }
   id.vars <- unlist(id.vars)
 
+  if (!is.null(age)) {
+    verify_id_vars(age, id.vars)
+  }
+
   # Every time-varying input must also use the same encounter-clock column.  The
   # exception is age: age is static for the encounter and therefore has no
   # encounter-clock attribute.
@@ -290,6 +301,7 @@ prepare_phoenix_data <-
   # Prepared objects may have been edited or reloaded since validation. Check
   # each clock before stacking can coerce mixed types and before sorting.
   for (input in phxdata) {
+    verify_id_vars(input, id.vars)
     verify_eclock(input, eclock)
   }
 
