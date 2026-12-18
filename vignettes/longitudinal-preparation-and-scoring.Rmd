@@ -98,6 +98,15 @@ example.  The data.frame is "long" data and has four columns:
 3. `variable`: a character string naming the reported variable.
 4. `value`: the value of the `variable` at time `encounter_clock` for the
    `encounter_id`.
+
+The `eclock` argument names the encounter-clock column, for example
+`eclock = "encounter_clock"`. That column must contain numeric values (integer
+or double), including fractional or negative minutes when needed. Character
+and factor clocks are rejected: sorting `"1", "10", "2"` as text would put
+observations in the wrong time order. Validate any conversion from imported
+text before preparation. Clock types are checked during individual input
+preparation, again before assembly and sorting, and before scoring.
+
 ```{r, echo = TRUE, results = "markup"}
 str(phx)
 head(phx)

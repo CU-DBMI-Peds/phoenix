@@ -15,7 +15,10 @@ score_prepared_phoenix_data(
 )
 }
 \arguments{
-\item{x}{an object returned from \code{\link{prepare_phoenix_data}}}
+\item{x}{an object returned from \code{\link{prepare_phoenix_data}}. Its
+encounter-clock column must still contain numeric values (integer or double).
+The clock is checked before filtering the scoring window; character and
+factor clocks are rejected, not converted.}
 
 \item{T0}{The start of observation window for assessing if the patient has
 sepsis or septic shock. A nonmissing numeric scalar, strictly less than

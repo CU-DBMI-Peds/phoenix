@@ -152,6 +152,10 @@ verify_eclock <- function(x, eclock) {
 #'   column in \code{x}. The encounter clock is expected to be numeric, usually
 #'   minutes from encounter start, with 0 denoting the start of the encounter.
 #'   Age is static for the encounter and ignores \code{eclock}.
+#'   The \code{eclock} argument is a column-name string, but the named column
+#'   must contain numeric values (integer or double). Character and factor
+#'   clocks are rejected, not converted; fractional and negative minutes are
+#'   allowed.
 #'
 #' @param tie.breaker a function used when more than one row has the same
 #'   encounter identifier and encounter-clock value. The default is chosen

@@ -188,7 +188,11 @@ used for all inputs that will be combined with
 \item{eclock}{a character vector of length one naming the encounter-clock
 column in \code{x}. The encounter clock is expected to be numeric, usually
 minutes from encounter start, with 0 denoting the start of the encounter.
-Age is static for the encounter and ignores \code{eclock}.}
+Age is static for the encounter and ignores \code{eclock}.
+The \code{eclock} argument is a column-name string, but the named column
+must contain numeric values (integer or double). Character and factor
+clocks are rejected, not converted; fractional and negative minutes are
+allowed.}
 
 \item{value.var}{a character vector of length one naming the column in
 \code{x} that contains the observed value for the Phoenix input being

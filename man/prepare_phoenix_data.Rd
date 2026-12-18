@@ -190,6 +190,13 @@ retained for full component decoupling.}
 Take the outputs from the \code{prepare_*()} and create the longitudinal data
 set needed for assessing Phoenix Sepsis.
 }
+\details{
+Encounter-clock columns must contain numeric values (integer or
+  double), measured in minutes from encounter start. Each supplied time-varying
+  input is checked again before stacking and sorting, even if it has already
+  been prepared. Character and factor clocks are rejected, not converted.
+  Age is static and does not require an encounter clock.
+}
 \examples{
 # Assemble a longitudinal data set from prepared inputs. Inputs not supplied
 # here remain unavailable and contribute no points when scored.

@@ -3,6 +3,12 @@
 #' Take the outputs from the \code{prepare_*()} and create the longitudinal data
 #' set needed for assessing Phoenix Sepsis.
 #'
+#' @details Encounter-clock columns must contain numeric values (integer or
+#'   double), measured in minutes from encounter start. Each supplied time-varying
+#'   input is checked again before stacking and sorting, even if it has already
+#'   been prepared. Character and factor clocks are rejected, not converted.
+#'   Age is static and does not require an encounter clock.
+#'
 #' @param fio2 an object returned from \code{\link{prepare_fio2}}
 #' @param spo2 an object returned from \code{\link{prepare_spo2}}
 #' @param pao2 an object returned from \code{\link{prepare_pao2}}
@@ -280,6 +286,12 @@ prepare_phoenix_data <-
     stop("All input data sets need to have the same eclock", call. = FALSE)
   }
   eclock <- unlist(eclock)
+
+  # Prepared objects may have been edited or reloaded since validation. Check
+  # each clock before stacking can coerce mixed types and before sorting.
+  for (input in phxdata) {
+    verify_eclock(input, eclock)
+  }
 
   # Stack, cast, and sort:
   #
