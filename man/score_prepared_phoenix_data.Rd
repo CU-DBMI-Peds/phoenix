@@ -18,10 +18,12 @@ score_prepared_phoenix_data(
 \item{x}{an object returned from \code{\link{prepare_phoenix_data}}}
 
 \item{T0}{The start of observation window for assessing if the patient has
-sepsis or septic shock.}
+sepsis or septic shock. A nonmissing numeric scalar, strictly less than
+\code{T1}. The window includes \code{T0} and excludes \code{T1}.}
 
 \item{T1}{The end of the observation window for assessing if the patient has
-sepsis or septic shock.}
+sepsis or septic shock. A nonmissing numeric scalar, strictly greater than
+\code{T0}. Infinite endpoints are allowed when \code{T0 < T1}.}
 
 \item{sigma}{numeric (integer) value, sepsis = PSS >= sigma.}
 

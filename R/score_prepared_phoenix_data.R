@@ -21,9 +21,11 @@
 #'
 #' @param x an object returned from \code{\link{prepare_phoenix_data}}
 #' @param T0 The start of observation window for assessing if the patient has
-#'   sepsis or septic shock.
+#'   sepsis or septic shock. A nonmissing numeric scalar, strictly less than
+#'   \code{T1}. The window includes \code{T0} and excludes \code{T1}.
 #' @param T1 The end of the observation window for assessing if the patient has
-#'   sepsis or septic shock.
+#'   sepsis or septic shock. A nonmissing numeric scalar, strictly greater than
+#'   \code{T0}. Infinite endpoints are allowed when \code{T0 < T1}.
 #' @param sigma numeric (integer) value, sepsis = PSS >= sigma.
 #' @param kappa numeric (integer) value, minimum cardiovascular score required
 #' to flag septic shock.
@@ -73,7 +75,19 @@ score_prepared_phoenix_data <- function(x, T0 = 0, T1 = 1440, sigma = 2, kappa =
   # present in the scoring window.
 
   stopifnot(inherits(x, "prepared_phoenix_data"))
-  stopifnot(length(sigma) == 1, length(kappa) == 1, is.numeric(sigma), is.numeric(kappa))
+  stopifnot(
+    length(sigma) == 1L,
+    is.numeric(sigma),
+    length(kappa) == 1L,
+    is.numeric(kappa),
+    length(T0) == 1L,
+    is.numeric(T0),
+    !is.na(T0),
+    length(T1) == 1L,
+    is.numeric(T1),
+    !is.na(T1),
+    T0 < T1
+  )
   aggregation <- match.arg(aggregation, several.ok = FALSE)
 
   if (verbose) message("Scoring prepared_phoenix_data...")
