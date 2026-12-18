@@ -653,6 +653,12 @@ expressed in minutes as $T = [T_0, T_1) = [0, 1440)$; a sepsis threshold of
 $\sigma = 2$ points; a septic-shock cardiovascular threshold of $\kappa = 1$;
 and the `cod` aggregation method.
 
+Custom thresholds must be finite numeric scalars with whole-number values
+satisfying `sigma >= kappa >= 1`. Both integer and double storage types are
+accepted. Missing, infinite, fractional, zero, or negative thresholds cause an
+error, as does a cardiovascular threshold greater than the sepsis threshold.
+The defaults remain `sigma = 2` and `kappa = 1`.
+
 ```{r}
 cod <- score_prepared_phoenix_data(x = prepared_phoenix_data)
 cod

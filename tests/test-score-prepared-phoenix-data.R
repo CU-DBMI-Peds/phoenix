@@ -211,11 +211,98 @@ assert_scoring_windows <- function(prepared, backend) {
   }
 }
 
+# Threshold validation must preserve the defaults and reject invalid controls
+# without coercion warnings. Expected classifications below are calculated from
+# the fixture's four-organ scores (5, 1) and cardiovascular scores (1, 0).
+assert_scoring_thresholds <- function(prepared, backend) {
+  invalid_thresholds <- list(
+    null = NULL, empty = numeric(), vector = c(2, 3),
+    missing = NA_real_, missing_integer = NA_integer_, nan = NaN,
+    positive_infinity = Inf, negative_infinity = -Inf,
+    character = "2", logical = TRUE, complex = 2 + 1i,
+    zero = 0, negative = -1, fractional = 2.5
+  )
+  cases <- list(
+    minimum = list(sigma = 1, kappa = 1, sepsis = 1L, shock = 1L),
+    defaults = list(sigma = 2, kappa = 1, sepsis = 1L, shock = 1L),
+    integer = list(sigma = 2L, kappa = 1L, sepsis = 1L, shock = 1L),
+    total_at_threshold = list(sigma = 5, kappa = 1, sepsis = 1L, shock = 1L),
+    total_below_threshold = list(sigma = 6, kappa = 1, sepsis = 0L, shock = 0L),
+    cardiovascular_below_threshold = list(sigma = 2, kappa = 2, sepsis = 1L, shock = 0L),
+    equal_thresholds = list(sigma = 5, kappa = 5, sepsis = 1L, shock = 0L),
+    large_whole_number = list(sigma = 2^31, kappa = 1, sepsis = 0L, shock = 0L),
+    large_equal_thresholds = list(sigma = 2^31, kappa = 2^31, sepsis = 0L, shock = 0L)
+  )
+  for (method in c("cod", "olm", "ccd", "fcd", "timepoint")) {
+    for (argument in c("sigma", "kappa")) {
+      invalid <- invalid_thresholds
+      if (argument == "kappa") {
+        invalid$greater_than_sigma <- 3
+      }
+      for (label in names(invalid)) {
+        warnings <- character()
+        result <- withCallingHandlers(
+          tryCatch(do.call(score_prepared_phoenix_data,
+            c(list(x = prepared, aggregation = method, verbose = FALSE),
+              stats::setNames(list(invalid[[label]]), argument))),
+            error = identity),
+          warning = function(w) {
+            warnings <<- c(warnings, conditionMessage(w))
+            invokeRestart("muffleWarning")
+          }
+        )
+        if (!inherits(result, "error") || length(warnings) ||
+            !grepl(argument, conditionMessage(result), fixed = TRUE)) {
+          stop(sprintf("%s/%s: %s %s did not fail threshold validation cleanly",
+                       backend, method, argument, label))
+        }
+      }
+    }
+    for (case in cases) {
+      scored <- sort_by_encounter(score_prepared_phoenix_data(
+        prepared, sigma = case$sigma, kappa = case$kappa,
+        aggregation = method, verbose = FALSE
+      ))
+      stopifnot(
+        isTRUE(all.equal(scored[[paste0("odss_4_", method)]], c(5, 1))),
+        isTRUE(all.equal(scored[[paste0("pss_4_", method)]], c(5, 0))),
+        identical(scored[[paste0("sepsis_", method)]], c(case$sepsis, 0L)),
+        identical(scored[[paste0("septic_shock_", method)]], c(case$shock, 0L))
+      )
+    }
+
+    # High dysfunction alone must not classify sepsis without infection.
+    # Copy the object so data.table mutation cannot alter the shared fixture.
+    no_infection <- unserialize(serialize(prepared, NULL))
+    no_infection[["ANTIMICROBIALS"]][] <- 0L
+    scored <- score_prepared_phoenix_data(
+      no_infection, sigma = 1, kappa = 1, aggregation = method, verbose = FALSE
+    )
+    stopifnot(
+      all(scored[[paste0("pss_4_", method)]] == 0),
+      all(scored[[paste0("sepsis_", method)]] == 0L),
+      all(scored[[paste0("septic_shock_", method)]] == 0L)
+    )
+
+    # Sepsis without cardiovascular dysfunction must not classify septic shock.
+    no_cardiovascular <- unserialize(serialize(prepared, NULL))
+    no_cardiovascular[["DOPAMINE"]][] <- 0L
+    scored <- sort_by_encounter(score_prepared_phoenix_data(
+      no_cardiovascular, sigma = 1, kappa = 1, aggregation = method, verbose = FALSE
+    ))
+    stopifnot(
+      identical(scored[[paste0("sepsis_", method)]], c(1L, 0L)),
+      all(scored[[paste0("septic_shock_", method)]] == 0L)
+    )
+  }
+}
+
 assert_end_to_end <- function(backend) {
   prepared <- build_prepared_end_to_end(backend)
   prepared <- sort_by_encounter(prepared)
 
   assert_scoring_windows(prepared, backend)
+  assert_scoring_thresholds(prepared, backend)
 
   stopifnot(
     inherits(prepared, "prepared_phoenix_data"),

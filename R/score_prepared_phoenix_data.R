@@ -34,9 +34,12 @@
 #' @param T1 The end of the observation window for assessing if the patient has
 #'   sepsis or septic shock. A nonmissing numeric scalar, strictly greater than
 #'   \code{T0}. Infinite endpoints are allowed when \code{T0 < T1}.
-#' @param sigma numeric (integer) value, sepsis = PSS >= sigma.
-#' @param kappa numeric (integer) value, minimum cardiovascular score required
-#' to flag septic shock.
+#' @param sigma A finite numeric scalar with a whole-number value of at least
+#'   1. Sepsis is defined by PSS >= sigma. The default is 2.
+#' @param kappa A finite numeric scalar with a whole-number value satisfying
+#'   1 <= kappa <= sigma. This is the minimum cardiovascular score required
+#'   to flag septic shock in an encounter meeting the sepsis threshold.
+#'   The default is 1.
 #' @param aggregation The aggregation approach to apply to the data.  Default is
 #'   "cod" the scoring method used to develop the Phoenix Sepsis Criteria.
 #'   See Details.
@@ -87,9 +90,18 @@ score_prepared_phoenix_data <- function(x, T0 = 0, T1 = 1440, sigma = 2, kappa =
   verify_eclock(x, attr(x, "eclock"))
   stopifnot(
     length(sigma) == 1L,
+    !is.na(sigma),
     is.numeric(sigma),
+    is.finite(sigma),
+    sigma == floor(sigma),
+    sigma >= 1,
     length(kappa) == 1L,
+    !is.na(kappa),
     is.numeric(kappa),
+    is.finite(kappa),
+    kappa == floor(kappa),
+    kappa >= 1,
+    sigma >= kappa,
     length(T0) == 1L,
     is.numeric(T0),
     !is.na(T0),

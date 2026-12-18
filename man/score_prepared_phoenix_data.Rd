@@ -33,10 +33,13 @@ sepsis or septic shock. A nonmissing numeric scalar, strictly less than
 sepsis or septic shock. A nonmissing numeric scalar, strictly greater than
 \code{T0}. Infinite endpoints are allowed when \code{T0 < T1}.}
 
-\item{sigma}{numeric (integer) value, sepsis = PSS >= sigma.}
+\item{sigma}{A finite numeric scalar with a whole-number value of at least
+1. Sepsis is defined by PSS >= sigma. The default is 2.}
 
-\item{kappa}{numeric (integer) value, minimum cardiovascular score required
-to flag septic shock.}
+\item{kappa}{A finite numeric scalar with a whole-number value satisfying
+1 <= kappa <= sigma. This is the minimum cardiovascular score required
+to flag septic shock in an encounter meeting the sepsis threshold.
+The default is 1.}
 
 \item{aggregation}{The aggregation approach to apply to the data.  Default is
 "cod" the scoring method used to develop the Phoenix Sepsis Criteria.
