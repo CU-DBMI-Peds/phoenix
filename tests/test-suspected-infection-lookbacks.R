@@ -102,14 +102,12 @@ for (backend in c("DF", "DT", "TB")) {
     )
     stopifnot(identical(later[["suspected_infection"]], 1L))
 
-    no_row_in_window <- score_prepared_phoenix_data(
-      default, T0 = 21, T1 = 22, aggregation = method, verbose = FALSE
+    missing_start <- tryCatch(
+      score_prepared_phoenix_data(default, T0 = 21, T1 = 22,
+                                  aggregation = method, verbose = FALSE),
+      error = identity
     )
-    if (method == "timepoint") {
-      stopifnot(nrow(no_row_in_window) == 0L)
-    } else {
-      stopifnot(identical(no_row_in_window[["suspected_infection"]], 0L))
-    }
+    stopifnot(inherits(missing_start, "error"))
     old_score <- score_prepared_phoenix_data(
       old, T0 = 0, T1 = 1, aggregation = method, verbose = FALSE
     )
@@ -118,15 +116,12 @@ for (backend in c("DF", "DT", "TB")) {
     only_at_t1 <- prepare_phoenix_data(
       antiinfectioustests = prep(prepare_antiinfectioustests, 20, 1),
       antimicrobials = prep(prepare_antimicrobials, 20, 1),
-      glucose = glucose, verbose = FALSE
+      glucose = glucose, T0 = 10, T1 = 20,
+      evaluation.times = c(10, 20), verbose = FALSE
     )
     excluded <- score_prepared_phoenix_data(
       only_at_t1, T0 = 10, T1 = 20, aggregation = method, verbose = FALSE
     )
-    if (method == "timepoint") {
-      stopifnot(nrow(excluded) == 0L)
-    } else {
-      stopifnot(identical(excluded[["suspected_infection"]], 0L))
-    }
+    stopifnot(identical(excluded[["suspected_infection"]], 0L))
   }
 }

@@ -59,6 +59,9 @@ prepare_phoenix_data(
   renal.lookback = 1440,
   mb.lookback = 1440,
   am.lookback = 1440,
+  T0 = 0,
+  T1 = 1440,
+  evaluation.times = T0,
   pao2.spo2.delta = NULL,
   map.sdbp.delta = Inf,
   map.delta = Inf,
@@ -173,6 +176,17 @@ prepare_phoenix_data(
 \item{mb.lookback}{The number of minutes to look back in an encounter for carry-forward of microbiological test orders.}
 
 \item{am.lookback}{The number of minutes to look back in an encounter for carry-forward of systemic antimicrobial medication status.}
+
+\item{T0}{Finite start of the scoring window, in encounter-clock minutes.}
+
+\item{T1}{End of the scoring window, greater than \code{T0}; \code{Inf} is
+allowed. The scoring window excludes \code{T1}.}
+
+\item{evaluation.times}{Finite encounter-clock times at which to add a row
+for every encounter before carry-forward and constructed-variable
+calculations. Must include \code{T0} and lie in \code{[T0, T1]}.
+The default adds only \code{T0}. A row at \code{T1} is available for
+rowwise work but is excluded when scoring \code{[T0, T1)}.}
 
 \item{pao2.spo2.delta}{Optional maximum allowed difference, in minutes, by
 which the PaO2 source time can be older than the SpO2 source time when

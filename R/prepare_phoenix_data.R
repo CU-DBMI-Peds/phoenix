@@ -73,6 +73,14 @@
 #' @param renal.lookback The number of minutes to look back in an encounter for carry-forward of renal variables: creatinine
 #' @param mb.lookback The number of minutes to look back in an encounter for carry-forward of microbiological test orders.
 #' @param am.lookback The number of minutes to look back in an encounter for carry-forward of systemic antimicrobial medication status.
+#' @param T0 Finite start of the scoring window, in encounter-clock minutes.
+#' @param T1 End of the scoring window, greater than \code{T0}; \code{Inf} is
+#'   allowed. The scoring window excludes \code{T1}.
+#' @param evaluation.times Finite encounter-clock times at which to add a row
+#'   for every encounter before carry-forward and constructed-variable
+#'   calculations. Must include \code{T0} and lie in \code{[T0, T1]}.
+#'   The default adds only \code{T0}. A row at \code{T1} is available for
+#'   rowwise work but is excluded when scoring \code{[T0, T1)}.
 #' @param pao2.spo2.delta Optional maximum allowed difference, in minutes, by
 #'   which the PaO2 source time can be older than the SpO2 source time when
 #'   selecting the row-level respiratory oxygenation ratio. The default,
@@ -167,6 +175,9 @@ prepare_phoenix_data <-
     renal.lookback       = 1440,
     mb.lookback          = 1440,
     am.lookback          = 1440,
+    T0                   =    0,
+    T1                   = 1440,
+    evaluation.times     = T0,
     pao2.spo2.delta      = NULL,
     map.sdbp.delta       = Inf,
     map.delta            = Inf,
@@ -188,6 +199,14 @@ prepare_phoenix_data <-
   # The function is intentionally strict about class, identifier, and time-column
   # attributes.  If two inputs were prepared using different ID columns or
   # different encounter-clock columns, their rows cannot be safely aligned.
+
+  stopifnot(is.numeric(T0), length(T0) == 1L, is.finite(T0))
+  stopifnot(is.numeric(T1), length(T1) == 1L, !is.na(T1), T0 < T1)
+  stopifnot(is.numeric(evaluation.times), length(evaluation.times) > 0L,
+            all(is.finite(evaluation.times)),
+            all(evaluation.times >= T0 & evaluation.times <= T1),
+            T0 %in% evaluation.times)
+  evaluation.times <- unique(evaluation.times)
 
   stopifnot(is.numeric(resp.lookback)        && length(resp.lookback) == 1        && resp.lookback >= 0)
   stopifnot(is.numeric(vaso.lookback)        && length(vaso.lookback) == 1        && vaso.lookback >= 0)
@@ -321,8 +340,30 @@ prepare_phoenix_data <-
   f <- sprintf("%s ~ variable", paste(c(id.vars, eclock), collapse = "+"))
   if (verbose) message("stacking data...")
   phxdata <- phxdft_rbindlist(x = phxdata)
+  # Add evaluation rows before the carry-forward pass. A distinct all-missing
+  # variable makes the wide cast retain each new time without supplying a
+  # clinical observation or changing any source clock.
+  encounter_ids <- phxdft_unique(phxdft_select(phxdata, id.vars))
+  if (!is.null(age)) {
+    encounter_ids <- phxdft_unique(phxdft_rbindlist(
+      list(encounter_ids, phxdft_select(age, id.vars))
+    ))
+  }
+  anchor_rows <- phxdft_subset(
+    encounter_ids,
+    i = rep(seq_len(nrow(encounter_ids)), each = length(evaluation.times))
+  )
+  anchor_rows <- phxdft_set(anchor_rows, j = eclock,
+                            value = rep(evaluation.times, times = nrow(encounter_ids)))
+  anchor_rows <- phxdft_set(anchor_rows, j = "value", value = rep(NA, nrow(anchor_rows)))
+  anchor_rows <- phxdft_set(anchor_rows, j = "variable",
+                            value = rep("EVALUATION_ANCHOR", nrow(anchor_rows)))
+  phxdata <- phxdft_rbindlist(list(phxdata, anchor_rows))
   if (verbose) message("casting data....")
   phxdata <- phxdft_dcast(data = phxdata, formula = f, value.var = "value")
+  if ("EVALUATION_ANCHOR" %in% names(phxdata)) {
+    phxdata <- phxdft_set(phxdata, j = "EVALUATION_ANCHOR", value = NULL)
+  }
   if (verbose) message("sorting data...")
   phxdata <- phxdft_setorder(phxdata, c(id.vars, eclock))
 
@@ -830,6 +871,9 @@ prepare_phoenix_data <-
   class(phxdata) <- c("prepared_phoenix_data", class(phxdata))
   attr(phxdata, "id.vars") <- id.vars
   attr(phxdata, "eclock") <- eclock
+  attr(phxdata, "T0") <- T0
+  attr(phxdata, "T1") <- T1
+  attr(phxdata, "evaluation.times") <- evaluation.times
   phxdata
 
 }

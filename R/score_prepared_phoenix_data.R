@@ -13,6 +13,9 @@
 #' windows are set separately during \code{prepare_phoenix_data()}.
 #' Once both evidence streams qualify, suspected infection remains true for
 #' the encounter on subsequent prepared rows.
+#' Every encounter must have a prepared row at \code{T0}. Set
+#' \code{evaluation.times} in \code{prepare_phoenix_data()} when using a
+#' nondefault start time.
 #'
 #' Aggregation schemes:
 #' \describe{
@@ -34,11 +37,11 @@
 #'   Invalid identifiers cause an error before filtering or aggregation; repair
 #'   them or explicitly remove the affected rows before scoring.
 #' @param T0 The start of observation window for assessing if the patient has
-#'   sepsis or septic shock. A nonmissing numeric scalar, strictly less than
+#'   sepsis or septic shock. A finite numeric scalar, strictly less than
 #'   \code{T1}. The window includes \code{T0} and excludes \code{T1}.
 #' @param T1 The end of the observation window for assessing if the patient has
 #'   sepsis or septic shock. A nonmissing numeric scalar, strictly greater than
-#'   \code{T0}. Infinite endpoints are allowed when \code{T0 < T1}.
+#'   \code{T0}. \code{Inf} is allowed for an unbounded end.
 #' @param sigma A finite numeric scalar with a whole-number value of at least
 #'   1. Sepsis is defined by PSS >= sigma. The default is 2.
 #' @param kappa A finite numeric scalar with a whole-number value satisfying
@@ -109,13 +112,20 @@ score_prepared_phoenix_data <- function(x, T0 = 0, T1 = 1440, sigma = 2, kappa =
     sigma >= kappa,
     length(T0) == 1L,
     is.numeric(T0),
-    !is.na(T0),
+    is.finite(T0),
     length(T1) == 1L,
     is.numeric(T1),
     !is.na(T1),
     T0 < T1
   )
   aggregation <- match.arg(aggregation, several.ok = FALSE)
+
+  encounter_id <- do.call(paste, c(phxdft_select(x, attr(x, "id.vars")), sep = "\r\r"))
+  at_t0 <- unique(encounter_id[x[[attr(x, "eclock")]] == T0])
+  if (any(!unique(encounter_id) %in% at_t0)) {
+    stop("Every encounter needs a prepared row at T0; prepare the data with this T0 in evaluation.times.",
+         call. = FALSE)
+  }
 
   if (verbose) message("Scoring prepared_phoenix_data...")
   if (verbose) message("  identifying suspected infections...")

@@ -654,6 +654,11 @@ aggregation method. By default, it uses the first 24 hours of the encounter,
 expressed in minutes as $T = [T_0, T_1) = [0, 1440)$; a sepsis threshold of
 $\sigma = 2$ points; a septic-shock cardiovascular threshold of $\kappa = 1$;
 and the `cod` aggregation method.
+The start time `T0` must be finite. Use `T1 = Inf` for an unbounded end.
+`prepare_phoenix_data()` adds an evaluation row at `T0` for every encounter
+before carrying values forward. Set `T0`, `T1`, and `evaluation.times` during
+preparation to add other evaluation rows; times may include `T1`. Scoring
+requires a prepared row at its requested `T0` and still excludes `T1`.
 
 Suspected infection is assessed on prepared encounter rows in `[T0, T1)`.
 Evidence from before `T0` can carry forward into that window. Microbiological test orders and systemic

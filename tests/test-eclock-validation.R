@@ -71,7 +71,8 @@ for (backend in c("DF", "DT", "TB")) {
       spo2 = prepare_input(raw), o2support = support, verbose = FALSE
     ))
 
-    prepared <- prepare_phoenix_data(spo2 = prepare_input(raw), verbose = FALSE)
+    prepared <- prepare_phoenix_data(spo2 = prepare_input(raw),
+                                     T0 = 1, verbose = FALSE)
     prepared[["encounter_clock"]] <- clock
     for (method in methods) {
       check_clock(score_prepared_phoenix_data(
@@ -86,17 +87,17 @@ for (backend in c("DF", "DT", "TB")) {
     valid_raw <- raw
     valid_raw[["encounter_clock"]] <- clock
     prepared <- prepare_phoenix_data(
-      spo2 = prepare_input(valid_raw), verbose = FALSE
+      spo2 = prepare_input(valid_raw), T0 = min(clock), verbose = FALSE
     )
     stopifnot(
       identical(prepared[["encounter_clock"]], sort(clock)),
       identical(prepared[["SPO2"]], c(94, 92, 90))
     )
     scored <- score_prepared_phoenix_data(
-      prepared, T0 = 0, T1 = 3, aggregation = "timepoint", verbose = FALSE
+      prepared, T0 = min(clock), T1 = 11, aggregation = "timepoint", verbose = FALSE
     )
     stopifnot(identical(
-      scored[["encounter_clock"]], sort(clock[clock >= 0 & clock < 3])
+      scored[["encounter_clock"]], sort(clock)
     ))
   }
 

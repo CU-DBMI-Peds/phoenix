@@ -1639,7 +1639,8 @@ infectious, not whether infection was ultimately confirmed.
 
 Here MB denotes a microbiological test order, AM denotes a systemic
 antimicrobial administration, and $T=[T_0,T_1)$ is the organ-dysfunction
-scoring window. Their preparation helpers validate the binary inputs, resolve
+scoring window, with finite $T_0$ and optionally $T_1=\infty$. Their preparation
+helpers validate the binary inputs, resolve
 same-time duplicates, and retain only rows with value 1 before applying the
 carry-forward operator. Both $s$ and $t$ range over prepared times in the same
 encounter. Once both evidence streams are active at $s$, suspected infection
@@ -1648,6 +1649,10 @@ scoring window. A later zero indicator does not undo a prior test order or
 medication dose. The two evidence streams have separate
 carry-forward limits $\m{MB}$ and $\m{AM}$, both 1440 minutes by default.
 The maximum over an empty set is zero.
+
+The R preparation workflow adds a row at finite $T_0$ for each encounter before
+carrying values forward. Additional evaluation times may include $T_1$; that
+endpoint remains excluded from the scoring window $[T_0,T_1)$.
 
 \section{Organ Dysfunction Summary Score and Phoenix Sepsis Score}\label{define-phoenix-sepsis-score}
 

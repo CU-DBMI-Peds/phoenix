@@ -56,8 +56,9 @@ prepare_age_input <- function(backend) {
   )
 }
 
-build_prepared_end_to_end <- function(backend) {
+build_prepared_end_to_end <- function(backend, T0 = 0, T1 = 1440) {
   prepare_phoenix_data(
+    T0 = T0, T1 = T1,
     fio2 = prepare_range_input(prepare_fio2, "fio2", c(0.50, 0.21), backend),
     spo2 = prepare_range_input(prepare_spo2, "spo2", c(90, 99), backend),
     mean_airway_pressure_ventilator = prepare_range_input(prepare_mean_airway_pressure_ventilator, "vent", c(0, 0), backend),
@@ -133,10 +134,7 @@ assert_scoring_windows <- function(prepared, backend) {
   invalid_order <- list(
     equal = c(0, 0),
     reversed = c(1440, 0),
-    positive_infinite_start = c(Inf, 1440),
-    negative_infinite_end = c(0, -Inf),
-    both_positive_infinite = c(Inf, Inf),
-    both_negative_infinite = c(-Inf, -Inf)
+    negative_infinite_end = c(0, -Inf)
   )
 
   for (method in c("cod", "olm", "ccd", "fcd", "timepoint")) {
@@ -162,20 +160,21 @@ assert_scoring_windows <- function(prepared, backend) {
         )
       }
     }
+    for (start in c(-Inf, Inf)) {
+      expect_window_error(list(T0 = start, T1 = Inf), "T0",
+                          paste("nonfinite T0", start))
+    }
     for (label in names(invalid_order)) {
       window <- stats::setNames(as.list(invalid_order[[label]]), c("T0", "T1"))
       expect_window_error(window, "T0 < T1", label)
     }
 
     # Both fixture encounters have their sole observation at time zero.
-    # These windows include it; integer, fractional, and infinite bounds must
+    # These windows include it; integer and infinite end bounds must
     # preserve the independently specified scores and infection indicators.
     valid_windows <- list(
       integer = c(0L, 1L),
-      fractional = c(-0.5, 0.5),
-      infinite_end = c(0, Inf),
-      infinite_start = c(-Inf, 1),
-      both_infinite = c(-Inf, Inf)
+      infinite_end = c(0, Inf)
     )
     for (window in valid_windows) {
       scored <- sort_by_encounter(score_prepared_phoenix_data(
@@ -192,18 +191,21 @@ assert_scoring_windows <- function(prepared, backend) {
       )
     }
 
-    # An observation exactly at T1 is excluded. A valid window without rows
-    # keeps encounters with zero scores in summary output, but has no rows in
-    # timepoint output.
+    expect_window_error(list(T0 = -0.5, T1 = 0.5), "T0",
+                        "missing evaluation row")
+
+    # Observations at T1 are excluded; the required evaluation row at T0
+    # contributes zero before any observations have occurred.
+    early <- build_prepared_end_to_end(backend, T0 = -1, T1 = 0)
     excluded <- score_prepared_phoenix_data(
-      prepared, T0 = -1, T1 = 0, aggregation = method, verbose = FALSE
+      early, T0 = -1, T1 = 0, aggregation = method, verbose = FALSE
     )
     score_columns <- paste0(
       c("odss_4_", "pss_4_", "sepsis_", "septic_shock_", "odss_8_", "pss_8_"),
       method
     )
     stopifnot(
-      nrow(excluded) == if (method == "timepoint") 0L else 2L,
+      nrow(excluded) == 2L,
       all(score_columns %in% names(excluded)),
       all(excluded[["suspected_infection"]] == 0L),
       all(vapply(score_columns, function(col) all(excluded[[col]] == 0L), logical(1)))
@@ -449,20 +451,13 @@ assert_end_to_end <- function(backend) {
     )
   )
 
-  empty_timepoint <-
-    score_prepared_phoenix_data(
-      prepared,
-      T0 = 1,
-      T1 = 2,
-      aggregation = "timepoint",
-      verbose = FALSE
-    )
-
-  stopifnot(
-    nrow(empty_timepoint) == 0L,
-    all(timepoint_audit_columns %in% names(empty_timepoint)),
-    eclock %in% names(empty_timepoint)
+  missing_start <- tryCatch(
+    score_prepared_phoenix_data(prepared, T0 = 1, T1 = 2,
+                                aggregation = "timepoint", verbose = FALSE),
+    error = identity
   )
+  stopifnot(inherits(missing_start, "error"),
+            grepl("prepared row at T0", conditionMessage(missing_start), fixed = TRUE))
 }
 
 invisible(lapply(c("DF", "DT", "TB"), assert_end_to_end))
