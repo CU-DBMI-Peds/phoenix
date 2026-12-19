@@ -274,7 +274,7 @@ assert_scoring_thresholds <- function(prepared, backend) {
     # High dysfunction alone must not classify sepsis without infection.
     # Copy the object so data.table mutation cannot alter the shared fixture.
     no_infection <- unserialize(serialize(prepared, NULL))
-    no_infection[["ANTIMICROBIALS"]][] <- 0L
+    no_infection[["SUSPECTED_INFECTION"]][] <- 0L
     scored <- score_prepared_phoenix_data(
       no_infection, sigma = 1, kappa = 1, aggregation = method, verbose = FALSE
     )

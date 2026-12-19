@@ -68,6 +68,11 @@ suspected infection status. Phoenix Sepsis Scores (PSS) are then computed as
 the product of the window-level suspected infection indicator and ODSS. Thus,
 encounters without suspected infection can have positive ODSS columns and zero
 PSS columns.
+Suspected infection is assessed using prepared encounter rows in
+\code{[T0, T1)}. The microbiological-test and antimicrobial carry-forward
+windows are set separately during \code{prepare_phoenix_data()}.
+Once both evidence streams qualify, suspected infection remains true for
+the encounter on subsequent prepared rows.
 
 Aggregation schemes:
 \describe{

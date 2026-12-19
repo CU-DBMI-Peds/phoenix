@@ -57,7 +57,8 @@ prepare_phoenix_data(
   immunologic.lookback = 1440,
   hepatic.lookback = 1440,
   renal.lookback = 1440,
-  si.lookback = Inf,
+  mb.lookback = 1440,
+  am.lookback = 1440,
   pao2.spo2.delta = NULL,
   map.sdbp.delta = Inf,
   map.delta = Inf,
@@ -169,7 +170,9 @@ prepare_phoenix_data(
 
 \item{renal.lookback}{The number of minutes to look back in an encounter for carry-forward of renal variables: creatinine}
 
-\item{si.lookback}{The number of minutes to look back in an encounter for carry-forward of suspected infection variables: antimicrobials medications, and anti-infectious tests.}
+\item{mb.lookback}{The number of minutes to look back in an encounter for carry-forward of microbiological test orders.}
+
+\item{am.lookback}{The number of minutes to look back in an encounter for carry-forward of systemic antimicrobial medication status.}
 
 \item{pao2.spo2.delta}{Optional maximum allowed difference, in minutes, by
 which the PaO2 source time can be older than the SpO2 source time when
@@ -203,6 +206,9 @@ Encounter-clock columns must contain finite numeric values (integer or
   checked again in every supplied input, including age, before assembly.
   Invalid rows cause an error with the affected row count and column names;
   repair the identifiers or explicitly remove the rows before preparation.
+  Microbiological-test and antimicrobial inputs contain only positive event
+  rows after their preparation helpers run. Once both evidence streams
+  overlap, suspected infection remains true for the rest of the encounter.
 }
 \examples{
 # Assemble a longitudinal data set from prepared inputs. Inputs not supplied

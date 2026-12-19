@@ -235,6 +235,10 @@ duplicate observations, if needed, using the
 These functions validate observations at their recorded time. Carry-forward
 and look-back windows are applied later by \code{\link{prepare_phoenix_data}}
 when inputs are assembled.
+For \code{prepare_antimicrobials()} and \code{prepare_antiinfectioustests()},
+only positive event rows are returned. Zero rows are validated and included
+when resolving same-time duplicates, then removed. An all-zero input returns
+a valid zero-row prepared object.
 
 Default values are based on the values used when building the Phoenix
 criteria, see Sanchez-Pinto, Bennett, DeWitt, Russell, et al. (2024).

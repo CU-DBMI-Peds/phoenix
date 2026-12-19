@@ -23,6 +23,10 @@
 #' These functions validate observations at their recorded time. Carry-forward
 #' and look-back windows are applied later by \code{\link{prepare_phoenix_data}}
 #' when inputs are assembled.
+#' For \code{prepare_antimicrobials()} and \code{prepare_antiinfectioustests()},
+#' only positive event rows are returned. Zero rows are validated and included
+#' when resolving same-time duplicates, then removed. An all-zero input returns
+#' a valid zero-row prepared object.
 #'
 #' Default values are based on the values used when building the Phoenix
 #' criteria, see Sanchez-Pinto, Bennett, DeWitt, Russell, et al. (2024).
@@ -473,6 +477,15 @@ prepare_pupils <-
   rtn
 }
 
+keep_positive_events <- function(x) {
+  id.vars <- attr(x, "id.vars")
+  eclock <- attr(x, "eclock")
+  x <- phxdft_subset(x, i = which(x[["value"]] == 1L))
+  attr(x, "id.vars") <- id.vars
+  attr(x, "eclock") <- eclock
+  x
+}
+
 #' @rdname prepare_inputs_discrete
 #' @export
 prepare_antimicrobials <-
@@ -496,6 +509,7 @@ prepare_antimicrobials <-
       tie.breaker = tie.breaker,
       verbose = verbose
     )
+  rtn <- keep_positive_events(rtn)
   class(rtn) <- c("phoenix_prepared_antimicrobials", class(rtn))
   rtn
 }
@@ -523,6 +537,7 @@ prepare_antiinfectioustests <-
       tie.breaker = tie.breaker,
       verbose = verbose
     )
+  rtn <- keep_positive_events(rtn)
   class(rtn) <- c("phoenix_prepared_antiinfectioustests", class(rtn))
   rtn
 }

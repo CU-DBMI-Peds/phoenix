@@ -8,6 +8,11 @@
 #' the product of the window-level suspected infection indicator and ODSS. Thus,
 #' encounters without suspected infection can have positive ODSS columns and zero
 #' PSS columns.
+#' Suspected infection is assessed using prepared encounter rows in
+#' \code{[T0, T1)}. The microbiological-test and antimicrobial carry-forward
+#' windows are set separately during \code{prepare_phoenix_data()}.
+#' Once both evidence streams qualify, suspected infection remains true for
+#' the encounter on subsequent prepared rows.
 #'
 #' Aggregation schemes:
 #' \describe{
@@ -114,30 +119,23 @@ score_prepared_phoenix_data <- function(x, T0 = 0, T1 = 1440, sigma = 2, kappa =
 
   if (verbose) message("Scoring prepared_phoenix_data...")
   if (verbose) message("  identifying suspected infections...")
-  # Build a row-level suspected infection indicator.  A row is positive only
-  # when both required components are present at that time after preparation:
-  # antimicrobials and an anti-infectious test.
+  # Preparation establishes an encounter-level state at the first qualifying
+  # row. Use that state here so later evidence expiry cannot undo infection.
   # TeX: eq:suspected-infection.
   si <-
     phxdft_set(
       x = phxdft_select(x, c(attr(x, "id.vars"), attr(x, "eclock"))),
       j = "suspected_infection",
-      value =
-        as.integer(
-          !is.na(x[["ANTIMICROBIALS"]])     &
-          !is.na(x[["ANTIINFECTIOUSTESTS"]]) &
-          (x[["ANTIMICROBIALS"]] == 1)       &
-          (x[["ANTIINFECTIOUSTESTS"]] == 1)
-        )
+      value = x[["SUSPECTED_INFECTION"]]
     )
 
-  # Collapse row-level suspected infection to one 0/1 value per encounter for
-  # the requested time window [T0, T1).  Any positive row in the window makes the
-  # encounter positive for suspected infection.
+  # Suspected infection is assessed on prepared rows in [T0, T1). A state
+  # established before T0 remains present on subsequent rows in T.
   si <-
     phxdft_subset(
       x = si,
-      i = which((si[[attr(x, "eclock")]] >= T0) & (si[[attr(x, "eclock")]] < T1))
+      i = which(si[[attr(x, "eclock")]] >= T0 &
+                si[[attr(x, "eclock")]] < T1)
     )
 
   if (nrow(si) > 0L) {

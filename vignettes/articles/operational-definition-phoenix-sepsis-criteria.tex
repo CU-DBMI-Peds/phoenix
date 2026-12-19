@@ -222,10 +222,15 @@ Detailed definitions for the functions will follow in
     \rowcolor{gray!20}
     $\m{pupil}$ & Look-back window for Pupils & $[0, \infty)$\\
     $\m{coag}$  & Look-back window for coagulation related values & $[0, \infty)$\\
+    \rowcolor{gray!20}
     $\m{endo}$  & Look-back window for endocrine related values & $[0, \infty)$\\
     $\m{immu}$  & Look-back window for immunologic related values & $[0, \infty)$\\
+    \rowcolor{gray!20}
     $\m{hepatic}$  & Look-back window for hepatic related values & $[0, \infty)$\\
     $\m{renal}$  & Look-back window for renal related values & $[0, \infty)$\\
+    \rowcolor{gray!20}
+    $\m{MB}$  & Look-back window for microbilogical tests & $[0, \infty)$\\
+    $\m{AM}$  & Look-back window for systemic anti-microbial medications & $[0, \infty)$\\
 
     \rowcolor{gray!20}
     $\boldsymbol{m}$ &
@@ -250,7 +255,7 @@ Detailed definitions for the functions will follow in
     \rowcolor{gray!20}
     $\mathcal{C}[X](t;m)$ &
     Carry-forward operator returning the most recent value of $X$
-    within $m$ minutes of time $t$. &
+    within $[t-m, t]$. &
     Returns the last observed value of $X$ if $\tau_X(t) \ne
     \mathrm{NA}$ and $\Delta_X(t) \le m$, otherwise $\mathrm{NA}$.
     Defined in \eqref{eq:carry-forward}.\\
@@ -273,8 +278,9 @@ Detailed definitions for the functions will follow in
     &
     Suspected infection status during the interval $T$.
     &
-    Equals 1 when the qualifying infectious test and anti-infective
-    administration occur within $T$; otherwise 0.
+    Equals 1 when both evidence streams are active at a prepared encounter
+    time before $T_1$, using their respective carry-forward limits;
+    otherwise 0.
     \\
 
     $\ODSS{d}[COD]$
@@ -1192,11 +1198,11 @@ where
   \label{eq:gcs-components}
   \boldsymbol{G} \coloneqq \{\mathrm{motor}, \mathrm{eye}, \mathrm{verbal}\}.
 \end{equation}
-The use of $\mathcal{C}[\cdot](t;\infty)$ means ``carry forward the most recent value
-with no time limit.'' In practice, this is only applied when each of the
-three component scores has been observed at least once. If no total GCS has
-been observed, this component-sum rule applies once all three components have
-been observed within the GCS look-back window. If the component sum and reported
+The reported total is subject to the $\m{gcs}$ look-back through
+$\mathcal{C}[\gcs{total}](t;\m{gcs})$. The component values use
+$\mathcal{C}[\cdot](t;\infty)$: once all three have been observed, older
+components may be carried without a time limit when the most recently updated
+component is within $\m{gcs}$ of $t$. If the component sum and reported
 total GCS have the same effective timestamp, the component sum is used. So if
 the latest eye, verbal, and motor scores were recorded at different times, we
 take each component's most recent value and sum them to form a consistent total,
@@ -1611,29 +1617,37 @@ in the cardiovascular scoring, \eqref{eq:theta1} and \eqref{eq:theta2}.
 \section{Suspected Infection}\label{sec:suspected-infection}
 
 A patient is defined to have a suspected infection if they have at least
-one infectious test \emph{ordered} and at least one dose of a systemic
-anti-infective agent. Results of the tests are not needed, just that the
-tests have been ordered. Anti-infective agents include anti-bacterials,
+one microbiological test (MB) \emph{ordered} and at least one dose of a systemic
+antimicrobial (AM) agent. Results of the tests are not needed, just that the
+tests have been ordered. AM agents include anti-bacterials,
 anti-fungals, anti-virals, or anti-mycobacterial (anti-buberculosis). This
 definition is operational: it identifies when clinicians treated the case as
 infectious, not whether infection was ultimately confirmed.
 
-% R: prepare_antiinfectioustests()
-Let $t_{1}$ denote the time when an infectious
-test was ordered. Let $t_{2}$ denote the time when the first dose of
-% R: prepare_antimicrobials()
-a systemic anti-infectious agent was administered.
-
-Suspected infection status is defined as:
 \begin{equation}
   \label{eq:suspected-infection}
+  % R: prepare_antiinfectioustests()
+  % R: prepare_antimicrobials()
+  %    Both helpers retain only positive rows after duplicate resolution.
   % R: prepare_phoenix_data() constructs row-level SUSPECTED_INFECTION;
   %    score_prepared_phoenix_data() collapses it over T for PSS gating.
-  \SI \coloneqq \mathbb{I}\left\{t_{1} \in T \right\} \times \mathbb{I}\left\{t_{2} \in T \right\}.
+  \SI \coloneqq
+  \max_{t \in T}\;\max_{s \le t} \left(
+    \mathbb{I}\left\{\mathcal{C}[\mathrm{MB}](s;\m{MB}) = 1 \right\} \times
+    \mathbb{I}\left\{\mathcal{C}[\mathrm{AM}](s;\m{AM}) = 1 \right\} \right).
 \end{equation}
-That is, a patient is considered to have a suspected infection if during the
-time interval $T$ at least one dose of systemic anti-infective agent and at
-least one infectious test has been ordered.
+
+Here MB denotes a microbiological test order, AM denotes a systemic
+antimicrobial administration, and $T=[T_0,T_1)$ is the organ-dysfunction
+scoring window. Their preparation helpers validate the binary inputs, resolve
+same-time duplicates, and retain only rows with value 1 before applying the
+carry-forward operator. Both $s$ and $t$ range over prepared times in the same
+encounter. Once both evidence streams are active at $s$, suspected infection
+remains true at all subsequent prepared times $t$, including those in a later
+scoring window. A later zero indicator does not undo a prior test order or
+medication dose. The two evidence streams have separate
+carry-forward limits $\m{MB}$ and $\m{AM}$, both 1440 minutes by default.
+The maximum over an empty set is zero.
 
 \section{Organ Dysfunction Summary Score and Phoenix Sepsis Score}\label{define-phoenix-sepsis-score}
 

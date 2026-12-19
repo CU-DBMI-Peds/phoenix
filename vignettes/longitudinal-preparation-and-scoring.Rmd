@@ -609,6 +609,8 @@ The Phoenix definition of sepsis is life-threatening organ dysfunction in the
 presence of a suspected infection. Here we prepare the two inputs: an indicator
 for the ordering of an infectious test and an indicator for a dose of a systemic
 antimicrobial medication.
+The two preparation helpers accept 0/1 input but return only rows with a
+positive test order or medication dose. Zero rows do not represent events.
 
 ```{r}
 prepared_inputs[["antimicrobials"]] <-
@@ -652,6 +654,14 @@ aggregation method. By default, it uses the first 24 hours of the encounter,
 expressed in minutes as $T = [T_0, T_1) = [0, 1440)$; a sepsis threshold of
 $\sigma = 2$ points; a septic-shock cardiovascular threshold of $\kappa = 1$;
 and the `cod` aggregation method.
+
+Suspected infection is assessed on prepared encounter rows in `[T0, T1)`.
+Evidence from before `T0` can carry forward into that window. Microbiological test orders and systemic
+antimicrobial indicators have separate carry-forward limits,
+`mb.lookback` and `am.lookback`, in `prepare_phoenix_data()`. Both default
+to 1440 minutes; use `Inf` when unlimited carry-forward is intended. Once a
+prepared row has both kinds of evidence, suspected infection remains true for
+that encounter on later rows, even after the evidence has expired.
 
 Custom thresholds must be finite numeric scalars with whole-number values
 satisfying `sigma >= kappa >= 1`. Both integer and double storage types are

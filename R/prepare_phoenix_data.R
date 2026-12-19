@@ -15,6 +15,9 @@
 #'   checked again in every supplied input, including age, before assembly.
 #'   Invalid rows cause an error with the affected row count and column names;
 #'   repair the identifiers or explicitly remove the rows before preparation.
+#'   Microbiological-test and antimicrobial inputs contain only positive event
+#'   rows after their preparation helpers run. Once both evidence streams
+#'   overlap, suspected infection remains true for the rest of the encounter.
 #'
 #' @param fio2 an object returned from \code{\link{prepare_fio2}}
 #' @param spo2 an object returned from \code{\link{prepare_spo2}}
@@ -68,7 +71,8 @@
 #' @param immunologic.lookback The number of minutes to look back in an encounter for carry-forward of immunologic variables: ALC, ANC
 #' @param hepatic.lookback The number of minutes to look back in an encounter for carry-forward of hepatic variables: bilirubin (total), ALT
 #' @param renal.lookback The number of minutes to look back in an encounter for carry-forward of renal variables: creatinine
-#' @param si.lookback The number of minutes to look back in an encounter for carry-forward of suspected infection variables: antimicrobials medications, and anti-infectious tests.
+#' @param mb.lookback The number of minutes to look back in an encounter for carry-forward of microbiological test orders.
+#' @param am.lookback The number of minutes to look back in an encounter for carry-forward of systemic antimicrobial medication status.
 #' @param pao2.spo2.delta Optional maximum allowed difference, in minutes, by
 #'   which the PaO2 source time can be older than the SpO2 source time when
 #'   selecting the row-level respiratory oxygenation ratio. The default,
@@ -161,7 +165,8 @@ prepare_phoenix_data <-
     immunologic.lookback = 1440,
     hepatic.lookback     = 1440,
     renal.lookback       = 1440,
-    si.lookback          = Inf,
+    mb.lookback          = 1440,
+    am.lookback          = 1440,
     pao2.spo2.delta      = NULL,
     map.sdbp.delta       = Inf,
     map.delta            = Inf,
@@ -195,7 +200,8 @@ prepare_phoenix_data <-
   stopifnot(is.numeric(immunologic.lookback) && length(immunologic.lookback) == 1 && immunologic.lookback >= 0)
   stopifnot(is.numeric(hepatic.lookback)     && length(hepatic.lookback) == 1     && hepatic.lookback >= 0)
   stopifnot(is.numeric(renal.lookback)       && length(renal.lookback) == 1       && renal.lookback >= 0)
-  stopifnot(is.numeric(si.lookback)          && length(si.lookback) == 1          && si.lookback >= 0)
+  stopifnot(is.numeric(mb.lookback)          && length(mb.lookback) == 1          && !is.na(mb.lookback) && mb.lookback >= 0)
+  stopifnot(is.numeric(am.lookback)          && length(am.lookback) == 1          && !is.na(am.lookback) && am.lookback >= 0)
   stopifnot(
     is.null(pao2.spo2.delta) ||
       (
@@ -351,8 +357,8 @@ prepare_phoenix_data <-
     if (verbose) message(sprintf("   %s...", j))
     if (j %in% names(phxdata)) {
       # `last_obs` stores the row number of the most recent non-missing value
-      # seen so far.  The ID check prevents values from one encounter carrying
-      # into the next encounter after the data have been sorted.
+      # seen so far. The ID check prevents values from carrying into the next
+      # encounter after sorting.
       obs <- !is.na(phxdata[[j]])
       last_obs <- cummax(ifelse(obs, row, 0L))
       ok <- last_obs > 0L
@@ -391,8 +397,10 @@ prepare_phoenix_data <-
         lookback <- hepatic.lookback
       } else if (j %in% RENALVARS) {
         lookback <- renal.lookback
-      } else if (j %in% SIVARS) {
-        lookback <- si.lookback
+      } else if (j == "ANTIINFECTIOUSTESTS") {
+        lookback <- mb.lookback
+      } else if (j == "ANTIMICROBIALS") {
+        lookback <- am.lookback
       } else {
         stop(sprintf("lookback not defined for %s", j), call. = FALSE)
       }
@@ -787,37 +795,33 @@ prepare_phoenix_data <-
 
   # Suspected infection.
   #
-  # The prepared longitudinal data keep suspected infection as a row-level
-  # constructed variable.  The scoring step later collapses this to one
-  # window-level indicator for each encounter.
-  #
-  # Suspected infection requires both antimicrobials and anti-infectious tests.
-  # Use the later of the two source clocks because the constructed state is only
-  # known once both pieces are available.
+  # Suspected infection begins at the first prepared row where both evidence
+  # streams are active. Once established, it remains true for the encounter,
+  # even after the original evidence ages beyond its lookback. The source clock
+  # records that first qualifying row.
   # TeX: eq:suspected-infection.
+  si_pair <- phxdata[["ANTIMICROBIALS"]] == 1L &
+    phxdata[["ANTIINFECTIOUSTESTS"]] == 1L
+  positive_rows <- which(si_pair)
+  first_rows <- positive_rows[!duplicated(id[positive_rows])]
+  first_at_row <- integer(length(id))
+  first_at_row[first_rows] <- first_rows
+  onset_row <- cummax(first_at_row)
+  established <- onset_row > 0L
+  established[established] <- id[onset_row[established]] == id[established]
+  si_eclock <- rep(NA_real_, length(id))
+  si_eclock[established] <- phxdata[[eclock]][onset_row[established]]
   phxdata <-
     phxdft_set(
       x = phxdata,
       j = "SUSPECTED_INFECTION",
-      value =
-        as.integer(
-          phxdata[["ANTIMICROBIALS"]] *
-          phxdata[["ANTIINFECTIOUSTESTS"]]
-        )
+      value = as.integer(established)
     )
   phxdata <-
     phxdft_set(
       x = phxdata,
       j = "SUSPECTED_INFECTION_eclock",
-      value =
-        ifelse(
-          phxdata[["SUSPECTED_INFECTION"]] == 1,
-          latest_source_eclock(
-            phxdata[["ANTIMICROBIALS_eclock"]],
-            phxdata[["ANTIINFECTIOUSTESTS_eclock"]]
-          ),
-          NA_real_
-        )
+      value = si_eclock
     )
 
   ##############################################################################
